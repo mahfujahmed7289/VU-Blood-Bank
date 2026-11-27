@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🩸 Blood Bank &amp; Emergency Donor Finder — DS Visualization</title>
+<style>
+/* =========================================
+   BASE & RESET
+   ========================================= */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --crimson:#DC143C;--crimson-light:#FEF2F2;--crimson-dark:#991B1B;
+  --slate-900:#0F172A;--slate-800:#1E293B;--slate-700:#334155;--slate-600:#475569;
+  --slate-500:#64748B;--slate-400:#94A3B8;--slate-300:#CBD5E1;--slate-200:#E2E8F0;
+  --slate-100:#F1F5F9;--slate-50:#F8FAFC;
+  --green-600:#059669;--green-500:#10B981;--green-100:#D1FAE5;
+  --amber-500:#F59E0B;--amber-100:#FEF3C7;
+  --red-500:#EF4444;--red-100:#FEE2E2;
+  --blue-500:#3B82F6;--blue-100:#DBEAFE;
+  --radius-sm:6px;--radius-md:10px;--radius-lg:16px;--radius-full:9999px;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow-md:0 4px 6px -1px rgba(0,0,0,.1);
+  --shadow-lg:0 10px 15px -3px rgba(0,0,0,.1);
+}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  background:var(--slate-50);color:var(--slate-700);line-height:1.6;min-height:100vh;
+}
+/* =========================================
+   HEADER
+   ========================================= */
+.header{
+  background:linear-gradient(135deg,var(--crimson-dark),var(--crimson));color:#fff;
+  padding:18px 32px;display:flex;justify-content:space-between;align-items:center;
+  box-shadow:var(--shadow-lg);position:sticky;top:0;z-index:100;
+}
+.header-left{display:flex;align-items:center;gap:14px}
+.logo-icon{font-size:34px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.3))}
+.title{font-size:21px;font-weight:800;letter-spacing:-.4px}
+.subtitle{font-size:12px;opacity:.85;font-weight:400}
+.header-stats{display:flex;gap:10px}
+.stat-card{
+  background:rgba(255,255,255,.15);backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,.2);border-radius:var(--radius-md);
+  padding:6px 14px;text-align:center;min-width:76px;
+}
+.stat-value{display:block;font-size:22px;font-weight:800}
+.stat-label{font-size:10px;opacity:.8;text-transform:uppercase;letter-spacing:.5px}
+/* =========================================
+   ACTION BAR
+   ========================================= */
+.action-bar{
+  background:#fff;padding:10px 32px;display:flex;gap:7px;
+  border-bottom:1px solid var(--slate-200);overflow-x:auto;box-shadow:var(--shadow-sm);
+}
+.action-btn{
+  display:flex;align-items:center;gap:7px;padding:9px 16px;
+  border:2px solid var(--slate-200);border-radius:var(--radius-full);
+  background:#fff;color:var(--slate-600);font-size:12.5px;font-weight:600;
+  cursor:pointer;transition:all .2s;white-space:nowrap;
+}
+.action-btn:hover{border-color:var(--crimson);color:var(--crimson);background:var(--crimson-light)}
+.action-btn.active{border-color:var(--crimson);background:var(--crimson);color:#fff}
+.action-btn.active .badge-complexity{background:rgba(255,255,255,.25);color:#fff}
+.action-icon{font-size:15px}
+.badge-complexity{
+  font-size:10px;font-weight:700;background:var(--slate-100);color:var(--slate-500);
+  padding:2px 7px;border-radius:var(--radius-full);font-family:'Courier New',monospace;
+}
+/* =========================================
+   PANELS / FORMS
+   ========================================= */
+.panels-container{padding:0 32px}
+.panel{
+  display:none;background:#fff;border:1px solid var(--slate-200);border-top:none;
+  border-radius:0 0 var(--radius-md) var(--radius-md);padding:18px 22px;
+  box-shadow:var(--shadow-sm);animation:panelSlide .25s ease-out;
+}
+@keyframes panelSlide{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-bottom:14px}
+.form-group{display:flex;flex-direction:column;gap:3px}
+.form-group label{font-size:11px;font-weight:700;color:var(--slate-500);text-transform:uppercase;letter-spacing:.4px}
+.form-group input,.form-group select{
+  padding:9px 12px;border:2px solid var(--slate-200);border-radius:var(--radius-sm);
+  font-size:13px;color:var(--slate-700);transition:border-color .2s;outline:none;
+}
+.form-group input:focus,.form-group select:focus{border-color:var(--crimson)}
+.btn-primary,.btn-danger,.btn-warning{
+  padding:9px 22px;border:none;border-radius:var(--radius-sm);
+  font-size:13px;font-weight:700;cursor:pointer;transition:all .2s;
+}
+.btn-primary{background:var(--crimson);color:#fff}
+.btn-primary:hover{background:var(--crimson-dark)}
+.btn-danger{background:var(--red-500);color:#fff}
+.btn-danger:hover{background:#DC2626}
+.btn-warning{background:var(--amber-500);color:#fff}
+.btn-warning:hover{background:#D97706}
+.inline-form{display:flex;align-items:flex-end;gap:12px;margin-bottom:14px}
+/* =========================================
+   VISUALIZATION SECTIONS
+   ========================================= */
+.main-content{padding:22px 32px;display:flex;flex-direction:column;gap:22px}
+.viz-section{background:#fff;border:1px solid var(--slate-200);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-sm)}
+.section-header{
+  padding:14px 22px;border-bottom:1px solid var(--slate-200);
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;
+  background:var(--slate-50);
+}
+.section-header h2{font-size:15px;font-weight:800;color:var(--slate-800)}
+.badges{display:flex;gap:5px;flex-wrap:wrap}
+.badge-ds{
+  font-size:10px;font-weight:700;background:var(--crimson-light);color:var(--crimson);
+  padding:3px 9px;border-radius:var(--radius-full);
+}
+/* =========================================
+   HASH TABLE
+   ========================================= */
+.hashtable-container{padding:0}
+.bucket-row{
+  display:flex;align-items:center;padding:12px 18px;gap:10px;
+  min-height:72px;border-bottom:1px solid var(--slate-100);transition:background .15s;
+}
+.bucket-row:last-child{border-bottom:none}
+.bucket-row:hover{background:var(--slate-50)}
+.bucket-index{
+  background:var(--slate-800);color:#fff;width:38px;height:38px;border-radius:var(--radius-sm);
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;
+  flex-shrink:0;font-family:'Courier New',monospace;
+}
+.bucket-label{
+  background:var(--crimson);color:#fff;padding:5px 12px;border-radius:var(--radius-full);
+  font-weight:800;font-size:13px;min-width:48px;text-align:center;flex-shrink:0;
+}
+.bucket-chain{display:flex;align-items:center;gap:0;overflow-x:auto;flex:1;padding:4px 0;scrollbar-width:thin}
+.donor-node{
+  background:#fff;border:2px solid var(--slate-300);border-radius:var(--radius-md);
+  padding:7px 11px;min-width:136px;max-width:166px;flex-shrink:0;
+  transition:all .3s ease;cursor:default;position:relative;
+}
+.donor-node:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg);z-index:10}
+.donor-node:hover .node-tooltip{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
+.donor-node.eligible{border-left:4px solid var(--green-500)}
+.donor-node.ineligible{border-left:4px solid var(--amber-500)}
+.donor-node.node-new{animation:nodeInsertAnim .55s ease-out;box-shadow:0 0 0 4px rgba(220,20,60,.25)!important}
+@keyframes nodeInsertAnim{0%{transform:scale(0) rotate(-8deg);opacity:0}60%{transform:scale(1.06) rotate(0)}100%{transform:scale(1) rotate(0);opacity:1}}
+.node-id{font-size:10px;font-weight:700;color:var(--slate-400);font-family:'Courier New',monospace}
+.node-name{font-size:12.5px;font-weight:700;color:var(--slate-800);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node-days{font-size:11.5px;color:var(--slate-500)}
+.node-status{font-size:10px;font-weight:700;margin-top:3px;padding:2px 6px;border-radius:var(--radius-full);display:inline-block}
+.status-eligible{background:var(--green-100);color:var(--green-600)}
+.status-ineligible{background:var(--amber-100);color:#92400E}
+.node-tooltip{
+  position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%) translateY(4px);
+  background:var(--slate-800);color:#fff;padding:7px 11px;border-radius:var(--radius-sm);
+  font-size:11px;white-space:nowrap;opacity:0;visibility:hidden;transition:all .2s;
+  z-index:20;box-shadow:var(--shadow-lg);pointer-events:none;
+}
+.node-tooltip::before{content:'';position:absolute;bottom:100%;left:50%;transform:translateX(-50%);border:5px solid transparent;border-bottom-color:var(--slate-800)}
+.node-tooltip div{padding:1px 0}
+.chain-arrow{color:var(--slate-400);font-size:20px;font-weight:bold;flex-shrink:0;padding:0 5px;user-select:none}
+.null-terminator{
+  color:var(--slate-400);font-style:italic;font-size:11px;padding:5px 9px;
+  border:1px dashed var(--slate-300);border-radius:var(--radius-sm);flex-shrink:0;
+  font-family:'Courier New',monospace;
+}
+.empty-bucket{color:var(--slate-400);font-style:italic;font-size:12px;padding:0 8px}
+/* =========================================
+   HEAP
+   ========================================= */
+.heap-container{padding:22px}
+.empty-state{text-align:center;padding:36px 20px;color:var(--slate-400)}
+.empty-icon{font-size:44px;display:block;margin-bottom:10px}
+.heap-tree-section{margin-bottom:22px}
+.heap-tree-section h3,.ranked-list h3{font-size:13px;color:var(--slate-600);margin-bottom:14px;padding-bottom:7px;border-bottom:1px solid var(--slate-200)}
+.heap-tree-container{width:100%;display:flex;justify-content:center;overflow-x:auto;padding:8px 0}
+.heap-line{stroke:var(--slate-300);stroke-width:2}
+.ranked-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.ranked-table th{background:var(--slate-50);padding:9px 12px;text-align:left;font-weight:700;color:var(--slate-500);text-transform:uppercase;font-size:10px;letter-spacing:.4px;border-bottom:2px solid var(--slate-200)}
+.ranked-table td{padding:9px 12px;border-bottom:1px solid var(--slate-100)}
+.ranked-table tr:hover td{background:var(--crimson-light)}
+.rank-badge{background:var(--crimson);color:#fff;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:11px}
+.bg-badge{background:var(--crimson-light);color:var(--crimson);padding:2px 7px;border-radius:var(--radius-full);font-weight:700;font-size:11px}
+/* =========================================
+   QUEUE
+   ========================================= */
+.queue-container{padding:22px}
+.queue-chain{display:flex;align-items:center;gap:0;overflow-x:auto;padding:8px 0;scrollbar-width:thin}
+.queue-pointer{color:var(--crimson);font-weight:800;font-size:11px;text-align:center;padding:0 8px;flex-shrink:0;line-height:1.4;text-transform:uppercase;letter-spacing:.4px}
+.queue-node{background:#fff;border:2px solid var(--blue-500);border-radius:var(--radius-md);padding:9px 13px;min-width:160px;flex-shrink:0;transition:all .3s}
+.queue-node:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
+.queue-node.q-new{animation:nodeInsertAnim .55s ease-out}
+.q-patient{font-weight:700;color:var(--slate-800);font-size:13px}
+.q-bg{margin:3px 0}
+.q-contact,.q-hospital{font-size:11px;color:var(--slate-500)}
+/* =========================================
+   TOAST
+   ========================================= */
+#toast-container{position:fixed;top:76px;right:20px;z-index:1000;display:flex;flex-direction:column;gap:7px;pointer-events:none}
+.toast{
+  display:flex;align-items:center;gap:9px;padding:11px 18px;border-radius:var(--radius-md);
+  font-size:12.5px;font-weight:600;box-shadow:var(--shadow-lg);max-width:380px;
+  transform:translateX(120%);transition:transform .3s ease;pointer-events:auto;
+}
+.toast-show{transform:translateX(0)}
+.toast-exit{transform:translateX(120%)}
+.toast-success{background:var(--green-100);color:var(--green-600);border:1px solid var(--green-500)}
+.toast-error{background:var(--red-100);color:#991B1B;border:1px solid var(--red-500)}
+.toast-warning{background:var(--amber-100);color:#92400E;border:1px solid var(--amber-500)}
+.toast-info{background:var(--blue-100);color:#1E40AF;border:1px solid var(--blue-500)}
+.toast-icon{font-size:16px;flex-shrink:0}
+/* =========================================
+   UPDATE / DEQUEUE PANELS
+   ========================================= */
+.found-donor-card{background:var(--slate-50);border:1px solid var(--slate-200);border-radius:var(--radius-md);padding:14px;margin-top:14px}
+.found-donor-card h4{color:var(--slate-800);margin-bottom:3px;font-size:14px}
+.found-donor-card>p{font-size:12px;color:var(--slate-500);margin-bottom:14px}
+.update-options{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.update-option{background:#fff;border:1px solid var(--slate-200);border-radius:var(--radius-sm);padding:14px}
+.update-option h5{font-size:12px;color:var(--crimson);margin-bottom:3px}
+.update-option p{font-size:11px;margin-bottom:10px}
+.dequeue-info{text-align:center}
+.dequeue-info p{color:var(--slate-500);margin-bottom:14px;font-size:13px}
+.queue-add-prompt{background:var(--amber-100);border:1px solid var(--amber-500);border-radius:var(--radius-md);padding:14px;margin-top:14px}
+.queue-add-prompt>p{font-weight:700;color:#92400E;margin-bottom:10px;font-size:13px}
+/* =========================================
+   FOOTER
+   ========================================= */
+.footer{text-align:center;padding:18px;color:var(--slate-400);font-size:11px;border-top:1px solid var(--slate-200);margin-top:10px}
+/* =========================================
+   RESPONSIVE
+   ========================================= */
+@media(max-width:768px){
+  .header{flex-direction:column;gap:10px;padding:14px}
+  .action-bar{padding:8px 14px}
+  .panels-container,.main-content{padding-left:14px;padding-right:14px}
+  .form-grid{grid-template-columns:1fr}
+  .update-options{grid-template-columns:1fr}
+  .section-header{flex-direction:column;align-items:flex-start}
+}
+</style>
+</head>
+<body>
+
+<!-- ============= HEADER ============= -->
+<header class="header">
+  <div class="header-left">
+    <div class="logo-icon">🩸</div>
+    <div>
+      <h1 class="title">Blood Bank &amp; Emergency Donor Finder</h1>
+      <p class="subtitle">Interactive Data Structures Visualization — Hash Table • Min-Heap Priority Queue • FIFO Queue</p>
+    </div>
+  </div>
+  <div class="header-stats">
+    <div class="stat-card"><span class="stat-value" id="stat-total">0</span><span class="stat-label">Total Donors</span></div>
+    <div class="stat-card"><span class="stat-value" id="stat-eligible">0</span><span class="stat-label">Eligible</span></div>
+    <div class="stat-card"><span class="stat-value" id="stat-queue">0</span><span class="stat-label">In Queue</span></div>
+  </div>
+</header>
+
+<!-- ============= ACTION BAR ============= -->
+<div class="action-bar">
+  <button class="action-btn active" data-panel="register" onclick="togglePanel('register')">
+    <span class="action-icon">➕</span><span>Register Donor</span>
+    <span class="badge-complexity">Insert: O(1)</span>
+  </button>
+  <button class="action-btn" data-panel="search" onclick="togglePanel('search')">
+    <span class="action-icon">🔍</span><span>Find Emergency Donor</span>
+    <span class="badge-complexity">Search: O(k log k)</span>
+  </button>
+  <button class="action-btn" data-panel="update" onclick="togglePanel('update')">
+    <span class="action-icon">✏️</span><span>Update / Log Donation</span>
+    <span class="badge-complexity">Update: O(n)</span>
+  </button>
+  <button class="action-btn" data-panel="delete" onclick="togglePanel('delete')">
+    <span class="action-icon">🗑️</span><span>Remove Donor</span>
+    <span class="badge-complexity">Delete: O(n)</span>
+  </button>
+  <button class="action-btn" data-panel="dequeue" onclick="togglePanel('dequeue')">
+    <span class="action-icon">🏥</span><span>Fulfill Next Request</span>
+    <span class="badge-complexity">Dequeue: O(1)</span>
+  </button>
+</div>
+
+<!-- ============= FORM PANELS ============= -->
+<div class="panels-container">
+  <!-- Register -->
+  <div class="panel" id="panel-register" style="display:block">
+    <form onsubmit="handleRegister(event)">
+      <div class="form-grid">
+        <div class="form-group"><label>Donor ID</label><input type="number" id="reg-id" placeholder="e.g. 109" required></div>
+        <div class="form-group"><label>Full Name</label><input type="text" id="reg-name" placeholder="e.g. Karim Uddin" required></div>
+        <div class="form-group"><label>Blood Group</label>
+          <select id="reg-bg" required><option value="">Select…</option>
+            <option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+            <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Phone</label><input type="text" id="reg-phone" placeholder="01711-XXXXXX" required></div>
+        <div class="form-group"><label>Area / City</label><input type="text" id="reg-area" placeholder="e.g. Rajshahi" required></div>
+        <div class="form-group"><label>Days Since Last Donation</label><input type="number" id="reg-days" placeholder="120+ if first time" min="0" required></div>
+      </div>
+      <button type="submit" class="btn-primary">➕ Register Donor</button>
+    </form>
+  </div>
+
+  <!-- Search -->
+  <div class="panel" id="panel-search">
+    <form onsubmit="handleSearch(event)">
+      <div class="form-grid">
+        <div class="form-group"><label>Required Blood Group</label>
+          <select id="search-bg" required><option value="">Select…</option>
+            <option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+            <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Filter by Area (optional)</label><input type="text" id="search-area" placeholder="Leave empty for all areas"></div>
+      </div>
+      <button type="submit" class="btn-primary">🔍 Search for Donors</button>
+    </form>
+    <div id="queue-add-section" style="display:none">
+      <div class="queue-add-prompt">
+        <p>⚠️ No eligible donors found. Would you like to add this patient to the Emergency Waiting Queue?</p>
+        <form onsubmit="handleEnqueue(event)">
+          <div class="form-grid">
+            <div class="form-group"><label>Patient Name</label><input type="text" id="q-name" required></div>
+            <div class="form-group"><label>Blood Group</label><input type="text" id="q-bg" readonly></div>
+            <div class="form-group"><label>Contact Number</label><input type="text" id="q-contact" required></div>
+            <div class="form-group"><label>Hospital</label><input type="text" id="q-hospital" required></div>
+          </div>
+          <button type="submit" class="btn-warning">🏥 Add to Emergency Queue</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Update -->
+  <div class="panel" id="panel-update">
+    <div class="inline-form">
+      <div class="form-group"><label>Enter Donor ID</label><input type="number" id="update-id" placeholder="e.g. 101"></div>
+      <button class="btn-primary" onclick="handleSearchForUpdate()">🔍 Search Donor</button>
+    </div>
+    <div id="update-result" style="display:none"></div>
+  </div>
+
+  <!-- Delete -->
+  <div class="panel" id="panel-delete">
+    <form onsubmit="handleDelete(event)">
+      <div class="inline-form">
+        <div class="form-group"><label>Donor ID to Remove</label><input type="number" id="delete-id" placeholder="e.g. 103" required></div>
+        <button type="submit" class="btn-danger">🗑️ Remove Donor</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Dequeue -->
+  <div class="panel" id="panel-dequeue">
+    <div class="dequeue-info">
+      <p>Click below to fulfill (dequeue) the next pending emergency request from the front of the queue.</p>
+      <button class="btn-primary" onclick="handleDequeue()">✅ Fulfill Next Request</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============= VISUALIZATIONS ============= -->
+<main class="main-content">
+
+  <!-- Hash Table -->
+  <section class="viz-section" id="section-hashtable">
+    <div class="section-header">
+      <h2>🗂️ Hash Table — Separate Chaining (Linked Lists)</h2>
+      <div class="badges">
+        <span class="badge-ds">8 Buckets</span>
+        <span class="badge-complexity">Hash: O(1)</span>
+        <span class="badge-complexity">Insert at Head: O(1)</span>
+        <span class="badge-complexity">Search by ID: O(n)</span>
+      </div>
+    </div>
+    <div id="hashtable-viz" class="hashtable-container"></div>
+  </section>
+
+  <!-- Min-Heap -->
+  <section class="viz-section" id="section-heap">
+    <div class="section-header">
+      <h2>📊 Min-Heap — Priority Queue (Max by Days Since Donation)</h2>
+      <div class="badges">
+        <span class="badge-ds">Binary Heap</span>
+        <span class="badge-complexity">Build: O(k)</span>
+        <span class="badge-complexity">Extract Top: O(log k)</span>
+        <span class="badge-complexity">Total Search: O(k log k)</span>
+      </div>
+    </div>
+    <div id="heap-viz" class="heap-container">
+      <div class="empty-state">
+        <span class="empty-icon">📊</span>
+        <p>Perform an emergency donor search above to visualize the Min-Heap priority queue here.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Emergency Queue -->
+  <section class="viz-section" id="section-queue">
+    <div class="section-header">
+      <h2>🏥 Emergency Waiting Queue — FIFO (First-In, First-Out)</h2>
+      <div class="badges">
+        <span class="badge-ds">Linked List Queue</span>
+        <span class="badge-complexity">Enqueue: O(1)</span>
+        <span class="badge-complexity">Dequeue: O(1)</span>
+      </div>
+    </div>
+    <div id="queue-viz" class="queue-container">
+      <div class="empty-state">
+        <span class="empty-icon">✅</span>
+        <p>No pending emergency blood requests right now.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">Blood Bank &amp; Emergency Donor Finder — Data Structures Lab Project | Hash Table • Min-Heap • FIFO Queue</footer>
+
+<!-- Toast Container -->
+<div id="toast-container"></div>
+
+<!-- ============= JAVASCRIPT ============= -->
+<script>
+/* =====================================================================
+   CONSTANTS
+   ===================================================================== */
+const BLOOD_GROUPS = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
+
+/* =====================================================================
+   DATA STRUCTURE 1 : Donor Node (Linked-List node for Hash Table chains)
+   ===================================================================== */
+class Donor {
+  constructor(id,name,bloodGroup,phone,area,daysSinceLastDonation){
+    this.id=id; this.name=name; this.bloodGroup=bloodGroup;
+    this.phone=phone; this.area=area; this.daysSinceLastDonation=daysSinceLastDonation;
+    this.next=null;
+  }
+}
+
+/* =====================================================================
+   DATA STRUCTURE 2 : Hash Table with Separate Chaining
+   Hash Function: Blood group → index 0-7
+   ===================================================================== */
+class BloodBankHashTable {
+  constructor(){
+    this.TABLE_SIZE=8;
+    this.table=new Array(this.TABLE_SIZE).fill(null);
+  }
+
+  hashFunction(bg){ const i=BLOOD_GROUPS.indexOf(bg); return i>=0?i:-1; }
+
+  isIdExists(id){
+    for(let i=0;i<this.TABLE_SIZE;i++){
+      let c=this.table[i];
+      while(c){ if(c.id===id) return true; c=c.next; }
+    }
+    return false;
+  }
+
+  /* Insert at head of chain: O(1) */
+  insertDonor(id,name,bg,phone,area,days){
+    const idx=this.hashFunction(bg);
+    if(idx===-1) return {success:false,message:'Invalid blood group! Use A+, A-, B+, B-, AB+, AB-, O+, or O-.'};
+    if(this.isIdExists(id)) return {success:false,message:'Donor ID '+id+' already exists! Try a unique ID.'};
+    const d=new Donor(id,name,bg,phone,area,days);
+    d.next=this.table[idx];
+    this.table[idx]=d;
+    return {success:true,message:"Donor '"+name+"' registered under "+bg+" group.",bucketIndex:idx,donorId:id};
+  }
+
+  /* Search eligible donors for a blood group (optionally filtered by area) */
+  searchEligibleDonors(bg,targetArea){
+    const idx=this.hashFunction(bg);
+    if(idx===-1) return {success:false,message:'Invalid blood group entered!',donors:[]};
+    let c=this.table[idx];
+    if(!c) return {success:false,message:'No donors registered for blood group '+bg+'.',donors:[]};
+    const eligible=[];
+    while(c){
+      if(c.daysSinceLastDonation>=120 && (!targetArea || c.area===targetArea)) eligible.push(c);
+      c=c.next;
+    }
+    if(eligible.length===0)
+      return {success:false,message:'Donors exist for '+bg+', but none are currently eligible (120+ days rule)'+(targetArea?' in area "'+targetArea+'"':'')+'.', donors:[]};
+    return {success:true,donors:eligible};
+  }
+
+  /* Find a single donor by ID: O(n) */
+  findDonorById(id){
+    for(let i=0;i<this.TABLE_SIZE;i++){
+      let c=this.table[i]; while(c){ if(c.id===id) return c; c=c.next; }
+    }
+    return null;
+  }
+
+  /* Delete donor by ID: O(n) */
+  deleteDonor(id){
+    for(let i=0;i<this.TABLE_SIZE;i++){
+      let c=this.table[i], prev=null;
+      while(c){
+        if(c.id===id){
+          if(!prev) this.table[i]=c.next; else prev.next=c.next;
+          return {success:true,message:"Donor '"+c.name+"' (ID: "+id+") removed from system.",bucketIndex:i};
+        }
+        prev=c; c=c.next;
+      }
+    }
+    return {success:false,message:'Cannot delete! Donor ID '+id+' not found.'};
+  }
+}
+
+/* =====================================================================
+   DATA STRUCTURE 3 : Max-Heap (Priority Queue) by daysSinceLastDonation
+   The donor who donated LONGEST ago (highest days) = top priority
+   ===================================================================== */
+class DonorHeap {
+  constructor(){ this.heap=[]; }
+
+  _heapifyUp(i){
+    while(i>0){
+      const p=Math.floor((i-1)/2);
+      if(this.heap[i].daysSinceLastDonation > this.heap[p].daysSinceLastDonation){
+        [this.heap[i],this.heap[p]]=[this.heap[p],this.heap[i]]; i=p;
+      } else break;
+    }
+  }
+
+  _heapifyDown(i){
+    const n=this.heap.length;
+    while(true){
+      let largest=i, l=2*i+1, r=2*i+2;
+      if(l<n && this.heap[l].daysSinceLastDonation>this.heap[largest].daysSinceLastDonation) largest=l;
+      if(r<n && this.heap[r].daysSinceLastDonation>this.heap[largest].daysSinceLastDonation) largest=r;
+      if(largest!==i){ [this.heap[i],this.heap[largest]]=[this.heap[largest],this.heap[i]]; i=largest; }
+      else break;
+    }
+  }
+
+  insert(donor){ this.heap.push(donor); this._heapifyUp(this.heap.length-1); }
+
+  extractTop(){
+    if(!this.heap.length) return null;
+    const top=this.heap[0];
+    const last=this.heap.pop();
+    if(this.heap.length){ this.heap[0]=last; this._heapifyDown(0); }
+    return top;
+  }
+
+  getArray(){ return [...this.heap]; }
+  isEmpty(){ return this.heap.length===0; }
+}
+
+/* =====================================================================
+   DATA STRUCTURE 4 : Emergency Queue (Linked-List FIFO)
+   ===================================================================== */
+class EmergencyQueue {
+  constructor(){ this.front=null; this.rear=null; this.size=0; }
+
+  enqueue(patientName,bloodGroup,contact,hospital){
+    const node={patientName,bloodGroup,contact,hospital,next:null};
+    if(!this.front){ this.front=this.rear=node; }
+    else { this.rear.next=node; this.rear=node; }
+    this.size++;
+    return {success:true,message:'Emergency request for '+patientName+' ('+bloodGroup+') added to waiting queue.'};
+  }
+
+  dequeue(){
+    if(!this.front) return {success:false,message:'Queue Underflow! No pending emergency requests.'};
+    const r=this.front;
+    this.front=this.front.next;
+    if(!this.front) this.rear=null;
+    this.size--;
+    return {success:true,message:'Request fulfilled for Patient: '+r.patientName+' | Blood Group: '+r.bloodGroup, removed:r};
+  }
+
+  toArray(){
+    const a=[]; let c=this.front;
+    while(c){ a.push(c); c=c.next; }
+    return a;
+  }
+
+  isEmpty(){ return !this.front; }
+}
+
+/* =====================================================================
+   GLOBAL INSTANCES
+   ===================================================================== */
+const bloodBank = new BloodBankHashTable();
+const emergencyQueue = new EmergencyQueue();
+
+/* =====================================================================
+   UI HELPERS
+   ===================================================================== */
+
+// --- TOAST ---
+function showToast(message,type='info'){
+  const icons={success:'✅',error:'❌',warning:'⚠️',info:'ℹ️'};
+  const c=document.getElementById('toast-container');
+  const t=document.createElement('div');
+  t.className='toast toast-'+type;
+  t.innerHTML='<span class="toast-icon">'+icons[type]+'</span><span>'+message+'</span>';
+  c.appendChild(t);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.add('toast-show')));
+  setTimeout(()=>{ t.classList.remove('toast-show'); t.classList.add('toast-exit'); setTimeout(()=>t.remove(),350); },3500);
+}
+
+// --- PANEL TOGGLE ---
+function togglePanel(name){
+  document.querySelectorAll('.panel').forEach(p=>p.style.display='none');
+  document.querySelectorAll('.action-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('panel-'+name).style.display='block';
+  document.querySelector('[data-panel="'+name+'"]').classList.add('active');
+  // hide queue-add sub-section when switching away
+  document.getElementById('queue-add-section').style.display='none';
+}
+
+// --- SCROLL ---
+function scrollTo(id){ document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'}); }
+
+// --- STATS ---
+function updateStats(){
+  let total=0,eligible=0;
+  for(let i=0;i<8;i++){
+    let c=bloodBank.table[i];
+    while(c){ total++; if(c.daysSinceLastDonation>=120) eligible++; c=c.next; }
+  }
+  document.getElementById('stat-total').textContent=total;
+  document.getElementById('stat-eligible').textContent=eligible;
+  document.getElementById('stat-queue').textContent=emergencyQueue.size;
+}
+
+/* =====================================================================
+   RENDER: HASH TABLE
+   ===================================================================== */
+function renderHashTable(highlightId){
+  const container=document.getElementById('hashtable-viz');
+  container.innerHTML='';
+  for(let i=0;i<8;i++){
+    const row=document.createElement('div');
+    row.className='bucket-row';
+
+    // Index badge
+    const idx=document.createElement('div');
+    idx.className='bucket-index';
+    idx.textContent=i;
+
+    // Blood group pill
+    const bg=document.createElement('div');
+    bg.className='bucket-label';
+    bg.textContent=BLOOD_GROUPS[i];
+
+    // Chain
+    const chain=document.createElement('div');
+    chain.className='bucket-chain';
+
+    let curr=bloodBank.table[i];
+    if(!curr){
+      const em=document.createElement('span');
+      em.className='empty-bucket';
+      em.textContent='(empty)';
+      chain.appendChild(em);
+    } else {
+      // initial arrow from bucket
+      chain.appendChild(makeArrow());
+      while(curr){
+        chain.appendChild(makeDonorNode(curr, curr.id===highlightId));
+        chain.appendChild(makeArrow());
+        curr=curr.next;
+      }
+      const nt=document.createElement('span');
+      nt.className='null-terminator';
+      nt.textContent='null';
+      chain.appendChild(nt);
+    }
+
+    row.appendChild(idx);
+    row.appendChild(bg);
+    row.appendChild(chain);
+    container.appendChild(row);
+  }
+  updateStats();
+}
+
+function makeArrow(){
+  const s=document.createElement('span');
+  s.className='chain-arrow';
+  s.textContent='→';
+  return s;
+}
+
+function makeDonorNode(donor,highlight){
+  const el=donor.daysSinceLastDonation>=120;
+  const d=document.createElement('div');
+  d.className='donor-node '+(el?'eligible':'ineligible')+(highlight?' node-new':'');
+  d.setAttribute('data-id',donor.id);
+
+  const statusText = el
+    ? '✓ Eligible'
+    : '⏳ Wait '+(120-donor.daysSinceLastDonation)+'d';
+  const statusClass = el ? 'status-eligible' : 'status-ineligible';
+
+  d.innerHTML=
+    '<div class="node-id">ID: '+donor.id+'</div>'+
+    '<div class="node-name">'+donor.name+'</div>'+
+    '<div class="node-days">'+donor.daysSinceLastDonation+' days</div>'+
+    '<div class="node-status '+statusClass+'">'+statusText+'</div>'+
+    '<div class="node-tooltip">'+
+      '<div>📞 '+donor.phone+'</div>'+
+      '<div>📍 '+donor.area+'</div>'+
+      '<div>🩸 '+donor.bloodGroup+'</div>'+
+    '</div>';
+  return d;
+}
+
+/* =====================================================================
+   RENDER: HEAP TREE (SVG)
+   ===================================================================== */
+function renderHeapTree(eligibleDonors){
+  const container=document.getElementById('heap-viz');
+
+  if(eligibleDonors.length===0){
+    container.innerHTML='<div class="empty-state"><span class="empty-icon">⚠️</span><p>No eligible donors found for this search criteria.</p></div>';
+    return;
+  }
+
+  container.innerHTML='';
+
+  // Build heap
+  const heap=new DonorHeap();
+  eligibleDonors.forEach(d=>heap.insert(d));
+  const heapArr=heap.getArray();
+
+  // --- Tree Section ---
+  const treeSection=document.createElement('div');
+  treeSection.className='heap-tree-section';
+  const h3a=document.createElement('h3');
+  h3a.textContent='Heap Tree Structure — Root = Highest Priority (Most Days Since Donation)';
+  treeSection.appendChild(h3a);
+
+  const levels=Math.floor(Math.log2(heapArr.length))+1;
+  const nodeR=36;
+  const levelH=96;
+  const svgW=Math.max(500, Math.pow(2,levels-1)*110);
+  const svgH=levels*levelH+30;
+
+  const svgNS='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(svgNS,'svg');
+  svg.setAttribute('width',svgW);
+  svg.setAttribute('height',svgH);
+  svg.setAttribute('viewBox','0 0 '+svgW+' '+svgH);
+  svg.style.minWidth=svgW+'px';
+
+  function gx(idx){
+    const lv=Math.floor(Math.log2(idx+1));
+    const pos=idx-(Math.pow(2,lv)-1);
+    const cnt=Math.pow(2,lv);
+    return (pos+0.5)*svgW/cnt;
+  }
+  function gy(idx){
+    return Math.floor(Math.log2(idx+1))*levelH+nodeR+14;
+  }
+
+  // Lines
+  for(let i=0;i<heapArr.length;i++){
+    [2*i+1,2*i+2].forEach(child=>{
+      if(child<heapArr.length){
+        const line=document.createElementNS(svgNS,'line');
+        line.setAttribute('x1',gx(i)); line.setAttribute('y1',gy(i)+nodeR);
+        line.setAttribute('x2',gx(child)); line.setAttribute('y2',gy(child)-nodeR);
+        line.setAttribute('class','heap-line');
+        svg.appendChild(line);
+      }
+    });
+  }
+
+  // Nodes
+  for(let i=0;i<heapArr.length;i++){
+    const x=gx(i), y=gy(i), d=heapArr[i];
+    const g=document.createElementNS(svgNS,'g');
+    g.style.animation='heapFadeIn .4s ease-out '+(i*0.1)+'s both';
+
+    const circle=document.createElementNS(svgNS,'circle');
+    circle.setAttribute('cx',x); circle.setAttribute('cy',y); circle.setAttribute('r',nodeR);
+    circle.setAttribute('fill', i===0?'#FEE2E2':'#F1F5F9');
+    circle.setAttribute('stroke', i===0?'#DC143C':'#94A3B8');
+    circle.setAttribute('stroke-width', i===0?'3':'2');
+    g.appendChild(circle);
+
+    // Array index label
+    const idxLabel=document.createElementNS(svgNS,'text');
+    idxLabel.setAttribute('x',x); idxLabel.setAttribute('y',y-16);
+    idxLabel.setAttribute('text-anchor','middle');
+    idxLabel.setAttribute('font-size','9');
+    idxLabel.setAttribute('fill','#94A3B8');
+    idxLabel.setAttribute('font-family','Courier New, monospace');
+    idxLabel.textContent='['+i+']';
+    g.appendChild(idxLabel);
+
+    // Name
+    const name=document.createElementNS(svgNS,'text');
+    name.setAttribute('x',x); name.setAttribute('y',y+1);
+    name.setAttribute('text-anchor','middle');
+    name.setAttribute('font-size','11');
+    name.setAttribute('font-weight','700');
+    name.setAttribute('fill','#1E293B');
+    name.textContent=d.name.length>12?d.name.substring(0,11)+'…':d.name;
+    g.appendChild(name);
+
+    // Days
+    const days=document.createElementNS(svgNS,'text');
+    days.setAttribute('x',x); days.setAttribute('y',y+15);
+    days.setAttribute('text-anchor','middle');
+    days.setAttribute('font-size','11');
+    days.setAttribute('font-weight','700');
+    days.setAttribute('fill','#DC143C');
+    days.textContent=d.daysSinceLastDonation+'d ago';
+    g.appendChild(days);
+
+    // Crown on root
+    if(i===0){
+      const crown=document.createElementNS(svgNS,'text');
+      crown.setAttribute('x',x); crown.setAttribute('y',y-nodeR-6);
+      crown.setAttribute('text-anchor','middle');
+      crown.setAttribute('font-size','11');
+      crown.setAttribute('font-weight','800');
+      crown.setAttribute('fill','#DC143C');
+      crown.textContent='👑 TOP PRIORITY';
+      g.appendChild(crown);
+    }
+
+    svg.appendChild(g);
+  }
+
+  // Add CSS animation for heap nodes
+  const styleTag=document.createElement('style');
+  styleTag.textContent='@keyframes heapFadeIn{from{opacity:0}to{opacity:1}}';
+  treeSection.appendChild(styleTag);
+
+  const treeWrap=document.createElement('div');
+  treeWrap.className='heap-tree-container';
+  treeWrap.appendChild(svg);
+  treeSection.appendChild(treeWrap);
+  container.appendChild(treeSection);
+
+  // --- Ranked List Section ---
+  const rankedSection=document.createElement('div');
+  rankedSection.className='ranked-list';
+  const h3b=document.createElement('h3');
+  h3b.textContent='Ranked Extraction Order — Highest Priority First (extractTop repeated)';
+  rankedSection.appendChild(h3b);
+
+  // Rebuild heap for extraction
+  const heap2=new DonorHeap();
+  eligibleDonors.forEach(d=>heap2.insert(d));
+
+  const table=document.createElement('table');
+  table.className='ranked-table';
+  table.innerHTML=
+    '<thead><tr>'+
+    '<th>#</th><th>ID</th><th>Name</th><th>Blood</th><th>Phone</th><th>Area</th><th>Days Since Donation</th>'+
+    '</tr></thead><tbody></tbody>';
+  const tbody=table.querySelector('tbody');
+  let rank=1;
+  while(!heap2.isEmpty()){
+    const d=heap2.extractTop();
+    const tr=document.createElement('tr');
+    tr.innerHTML=
+      '<td><span class="rank-badge">'+rank+'</span></td>'+
+      '<td>'+d.id+'</td>'+
+      '<td>'+d.name+'</td>'+
+      '<td><span class="bg-badge">'+d.bloodGroup+'</span></td>'+
+      '<td>'+d.phone+'</td>'+
+      '<td>'+d.area+'</td>'+
+      '<td><strong>'+d.daysSinceLastDonation+' days</strong></td>';
+    tbody.appendChild(tr);
+    rank++;
+  }
+  rankedSection.appendChild(table);
+  container.appendChild(rankedSection);
+}
+
+/* =====================================================================
+   RENDER: EMERGENCY QUEUE
+   ===================================================================== */
+function renderQueue(){
+  const container=document.getElementById('queue-viz');
+  const items=emergencyQueue.toArray();
+
+  if(items.length===0){
+    container.innerHTML='<div class="empty-state"><span class="empty-icon">✅</span><p>No pending emergency blood requests right now.</p></div>';
+    updateStats();
+    return;
+  }
+
+  container.innerHTML='';
+  const chain=document.createElement('div');
+  chain.className='queue-chain';
+
+  // FRONT pointer
+  const fp=document.createElement('div');
+  fp.className='queue-pointer';
+  fp.innerHTML='FRONT<br>⬇';
+  chain.appendChild(fp);
+
+  items.forEach((item,i)=>{
+    if(i>0) chain.appendChild(makeArrow());
+    const node=document.createElement('div');
+    node.className='queue-node';
+    node.innerHTML=
+      '<div class="q-patient">'+item.patientName+'</div>'+
+      '<div class="q-bg"><span class="bg-badge">'+item.bloodGroup+'</span></div>'+
+      '<div class="q-contact">📞 '+item.contact+'</div>'+
+      '<div class="q-hospital">🏥 '+item.hospital+'</div>';
+    chain.appendChild(node);
+  });
+
+  // REAR pointer
+  const rp=document.createElement('div');
+  rp.className='queue-pointer';
+  rp.innerHTML='⬆<br>REAR';
+  chain.appendChild(rp);
+
+  container.appendChild(chain);
+  updateStats();
+}
+
+/* =====================================================================
+   EVENT HANDLERS
+   ===================================================================== */
+
+// 1. REGISTER
+function handleRegister(e){
+  e.preventDefault();
+  const id=parseInt(document.getElementById('reg-id').value);
+  const name=document.getElementById('reg-name').value.trim();
+  const bg=document.getElementById('reg-bg').value;
+  const phone=document.getElementById('reg-phone').value.trim();
+  const area=document.getElementById('reg-area').value.trim();
+  const days=parseInt(document.getElementById('reg-days').value);
+
+  const res=bloodBank.insertDonor(id,name,bg,phone,area,days);
+  if(res.success){
+    showToast(res.message,'success');
+    renderHashTable(id);
+    e.target.reset();
+    setTimeout(()=>scrollTo('section-hashtable'),150);
+    // Remove highlight after animation
+    setTimeout(()=>renderHashTable(),2500);
+  } else {
+    showToast(res.message,'error');
+  }
+}
+
+// 2. SEARCH (FIND EMERGENCY DONOR)
+function handleSearch(e){
+  e.preventDefault();
+  const bg=document.getElementById('search-bg').value;
+  const area=document.getElementById('search-area').value.trim();
+
+  const res=bloodBank.searchEligibleDonors(bg,area);
+  if(res.success){
+    showToast('Found '+res.donors.length+' eligible donor(s) for '+bg+'!','success');
+    renderHeapTree(res.donors);
+    document.getElementById('queue-add-section').style.display='none';
+    setTimeout(()=>scrollTo('section-heap'),150);
+  } else {
+    showToast(res.message,'warning');
+    renderHeapTree([]);
+    document.getElementById('queue-add-section').style.display='block';
+    document.getElementById('q-bg').value=bg;
+  }
+}
+
+// 3. ENQUEUE (from search panel)
+function handleEnqueue(e){
+  e.preventDefault();
+  const name=document.getElementById('q-name').value.trim();
+  const bg=document.getElementById('q-bg').value;
+  const contact=document.getElementById('q-contact').value.trim();
+  const hospital=document.getElementById('q-hospital').value.trim();
+
+  const res=emergencyQueue.enqueue(name,bg,contact,hospital);
+  showToast(res.message,'success');
+  renderQueue();
+  document.getElementById('queue-add-section').style.display='none';
+  e.target.reset();
+  setTimeout(()=>scrollTo('section-queue'),150);
+}
+
+// 4. UPDATE / LOG DONATION
+function handleSearchForUpdate(){
+  const id=parseInt(document.getElementById('update-id').value);
+  if(isNaN(id)){ showToast('Please enter a valid Donor ID.','error'); return; }
+
+  const donor=bloodBank.findDonorById(id);
+  const div=document.getElementById('update-result');
+  if(!donor){ showToast('Donor with ID '+id+' not found!','error'); div.style.display='none'; return; }
+
+  div.style.display='block';
+  const el=donor.daysSinceLastDonation>=120;
+  div.innerHTML=
+    '<div class="found-donor-card">'+
+    '<h4>Donor Found: '+donor.name+' ('+donor.bloodGroup+')</h4>'+
+    '<p>📞 '+donor.phone+' &nbsp;|&nbsp; 📍 '+donor.area+' &nbsp;|&nbsp; ⏱ '+donor.daysSinceLastDonation+' days &nbsp;|&nbsp; '+(el?'✓ Eligible':'⏳ Ineligible')+'</p>'+
+    '<div class="update-options">'+
+      '<div class="update-option">'+
+        '<h5>Option 1: Log New Donation</h5>'+
+        '<p>Resets "Days Since Last Donation" to 0. Donor becomes ineligible for the next 120 days.</p>'+
+        '<button class="btn-primary" onclick="logDonation('+donor.id+')">🩸 Record Donation Today</button>'+
+      '</div>'+
+      '<div class="update-option">'+
+        '<h5>Option 2: Update Contact Info</h5>'+
+        '<div class="form-grid" style="margin-bottom:10px">'+
+          '<div class="form-group"><label>New Phone</label><input type="text" id="upd-phone" value="'+donor.phone+'"></div>'+
+          '<div class="form-group"><label>New Area</label><input type="text" id="upd-area" value="'+donor.area+'"></div>'+
+        '</div>'+
+        '<button class="btn-primary" onclick="updateContact('+donor.id+')">✏️ Update Contact</button>'+
+      '</div>'+
+    '</div>'+
+    '</div>';
+}
+
+function logDonation(id){
+  const d=bloodBank.findDonorById(id);
+  if(d){
+    d.daysSinceLastDonation=0;
+    showToast('Donation recorded! '+d.name+' will be eligible again after 120 days.','success');
+    renderHashTable();
+    document.getElementById('update-result').style.display='none';
+  }
+}
+
+function updateContact(id){
+  const d=bloodBank.findDonorById(id);
+  if(d){
+    const ph=document.getElementById('upd-phone').value.trim();
+    const ar=document.getElementById('upd-area').value.trim();
+    if(ph) d.phone=ph;
+    if(ar) d.area=ar;
+    showToast('Contact info updated for '+d.name+'!','success');
+    renderHashTable();
+    document.getElementById('update-result').style.display='none';
+  }
+}
+
+// 5. DELETE
+function handleDelete(e){
+  e.preventDefault();
+  const id=parseInt(document.getElementById('delete-id').value);
+  const res=bloodBank.deleteDonor(id);
+  if(res.success){
+    showToast(res.message,'success');
+    renderHashTable();
+    e.target.reset();
+  } else {
+    showToast(res.message,'error');
+  }
+}
+
+// 6. DEQUEUE
+function handleDequeue(){
+  const res=emergencyQueue.dequeue();
+  if(res.success){
+    showToast(res.message,'success');
+    renderQueue();
+  } else {
+    showToast(res.message,'error');
+  }
+}
+
+/* =====================================================================
+   SAMPLE DATA (mirrors the C++ loadSampleData exactly + 2 extra)
+   ===================================================================== */
+function loadSampleData(){
+  bloodBank.insertDonor(101,"Mahfuz Ahmed","O+","01711-000101","Rajshahi",150);
+  bloodBank.insertDonor(102,"Tamanna Akter","A+","01711-000102","Boalia",200);
+  bloodBank.insertDonor(103,"Rakib Hasan","O+","01711-000103","Godagari",45);   // Ineligible (<120)
+  bloodBank.insertDonor(104,"Nusrat Jahan","B+","01711-000104","Rajshahi",180);
+  bloodBank.insertDonor(105,"Tanvir Rahman","O+","01711-000105","Rajshahi",310); // Highest priority O+
+  bloodBank.insertDonor(106,"Sadia Islam","AB-","01711-000106","Motihar",90);    // Ineligible (<120)
+  bloodBank.insertDonor(107,"Farhan Kabir","A-","01711-000107","Paba",160);
+  bloodBank.insertDonor(108,"Mitu Rahman","O-","01711-000108","Boalia",250);
+}
+
+/* =====================================================================
+   INIT
+   ===================================================================== */
+loadSampleData();
+renderHashTable();
+renderQueue();
+</script>
+</body>
+</html>
